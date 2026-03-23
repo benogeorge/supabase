@@ -7,11 +7,11 @@ import type { AiOptInLevel } from 'hooks/misc/useOrgOptedIntoAi'
 import { generateAssistantResponse } from 'lib/ai/generate-assistant-response'
 import { getModel } from 'lib/ai/model'
 import {
-  ASSISTANT_MODELS,
   DEFAULT_ASSISTANT_ADVANCE_MODEL_ID,
   DEFAULT_ASSISTANT_BASE_MODEL_ID,
   getAssistantModelEntry,
   isAssistantBaseModelId,
+  isKnownAssistantModelId,
   type AssistantModelId,
 } from 'lib/ai/model.utils'
 import { getOrgAIDetails } from 'lib/ai/org-ai-details'
@@ -61,9 +61,7 @@ const requestBodySchema = z.object({
   chatId: z.string().optional(),
   chatName: z.string().optional(),
   orgSlug: z.string().optional(),
-  model: z
-    .enum(ASSISTANT_MODELS.map((m) => m.id) as [AssistantModelId, ...AssistantModelId[]])
-    .optional(),
+  model: z.string().optional(),
 })
 
 async function handlePost(req: NextApiRequest, res: NextApiResponse, claims?: JwtPayload) {
@@ -90,8 +88,13 @@ async function handlePost(req: NextApiRequest, res: NextApiResponse, claims?: Jw
     orgSlug,
     chatId,
     chatName,
-    model: requestedModel,
+    model: rawRequestedModel,
   } = data
+
+  const requestedModel: AssistantModelId | undefined =
+    rawRequestedModel && isKnownAssistantModelId(rawRequestedModel)
+      ? rawRequestedModel
+      : undefined
 
   const messagesValidation = await safeValidateUIMessages({ messages: rawMessages })
   if (!messagesValidation.success) {
